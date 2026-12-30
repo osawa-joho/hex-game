@@ -1,0 +1,1032 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>HEX GAME - 16進数変換アクション</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: JetBrains Mono & Noto Sans JP -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;700;800&family=Noto+Sans+JP:wght@400;500;700;900&display=swap" rel="stylesheet">
+    <style>
+        :root {
+            --bg-dark: #070d19;
+            --panel-bg: #0f172a;
+            --cisco-blue: #00bceb;
+            --cisco-dark-blue: #049fd9;
+            --hex-purple: #a855f7;
+            --dec-emerald: #10b981;
+            --danger-red: #ef4444;
+        }
+
+        body {
+            font-family: 'Noto Sans JP', sans-serif;
+            background-color: var(--bg-dark);
+            background-image: 
+                radial-gradient(circle at 15% 15%, rgba(0, 188, 235, 0.08) 0%, transparent 40%),
+                radial-gradient(circle at 85% 85%, rgba(168, 85, 247, 0.08) 0%, transparent 40%),
+                linear-gradient(rgba(255, 255, 255, 0.02) 1px, transparent 1px),
+                linear-gradient(90deg, rgba(255, 255, 255, 0.02) 1px, transparent 1px);
+            background-size: 100% 100%, 100% 100%, 32px 32px, 32px 32px;
+            color: #e2e8f0;
+            overflow-x: hidden;
+            user-select: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        .font-mono-tech {
+            font-family: 'JetBrains Mono', monospace;
+        }
+
+        /* サイバーグロー効果 */
+        .glow-cyan {
+            box-shadow: 0 0 15px rgba(0, 188, 235, 0.35), inset 0 0 10px rgba(0, 188, 235, 0.15);
+        }
+        .glow-red {
+            box-shadow: 0 0 18px rgba(239, 68, 68, 0.5), inset 0 0 12px rgba(239, 68, 68, 0.25);
+        }
+        .glow-row-active {
+            border-color: var(--cisco-blue) !important;
+            box-shadow: 0 0 14px rgba(0, 188, 235, 0.45), inset 0 0 8px rgba(0, 188, 235, 0.15);
+            background: linear-gradient(90deg, rgba(0, 188, 235, 0.14) 0%, rgba(15, 23, 42, 0.95) 100%) !important;
+        }
+
+        /* 行のアニメーション */
+        @keyframes slideInUp {
+            0% {
+                opacity: 0;
+                transform: translateY(24px) scale(0.97);
+            }
+            100% {
+                opacity: 1;
+                transform: translateY(0) scale(1);
+            }
+        }
+        .row-enter {
+            animation: slideInUp 0.28s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+        }
+
+        @keyframes clearRow {
+            0% {
+                opacity: 1;
+                transform: scale(1);
+                filter: brightness(1.8);
+                background-color: rgba(16, 185, 129, 0.4);
+                border-color: #10b981;
+            }
+            100% {
+                opacity: 0;
+                transform: scale(0.92) translateX(40px);
+                height: 0;
+                padding-top: 0;
+                padding-bottom: 0;
+                margin-bottom: 0;
+            }
+        }
+        .row-clear {
+            animation: clearRow 0.28s ease-out forwards;
+            pointer-events: none;
+        }
+
+        @keyframes shakeError {
+            0%, 100% { transform: translateX(0); }
+            20%, 60% { transform: translateX(-6px); }
+            40%, 80% { transform: translateX(6px); }
+        }
+        .shake {
+            animation: shakeError 0.32s ease-in-out;
+        }
+
+        @keyframes pulseDanger {
+            0%, 100% { border-color: rgba(239, 68, 68, 0.4); }
+            50% { border-color: rgba(239, 68, 68, 1); box-shadow: 0 0 18px rgba(239, 68, 68, 0.4); }
+        }
+        .danger-zone {
+            animation: pulseDanger 1.1s infinite ease-in-out;
+        }
+
+        /* スクロールバー非表示 */
+        .no-scrollbar::-webkit-scrollbar {
+            display: none;
+        }
+        .no-scrollbar {
+            -ms-overflow-style: none;
+            scrollbar-width: none;
+        }
+
+        /* キーパッドボタンの立体感 */
+        .keypad-btn {
+            transition: transform 0.08s ease, background-color 0.12s ease, box-shadow 0.12s ease;
+            box-shadow: 0 3px 0 rgba(0, 0, 0, 0.45);
+        }
+        .keypad-btn:active {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.45);
+        }
+        .keypad-btn:disabled {
+            opacity: 0.3;
+            cursor: not-allowed;
+            transform: none;
+            box-shadow: none;
+        }
+
+        /* 浮き上がるスコアポップアップ */
+        @keyframes floatUp {
+            0% { opacity: 1; transform: translate(-50%, 0) scale(1); }
+            100% { opacity: 0; transform: translate(-50%, -44px) scale(1.2); }
+        }
+        .score-popup {
+            animation: floatUp 0.75s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+            pointer-events: none;
+        }
+
+        /* ビットトグル */
+        .bit-btn {
+            transition: all 0.12s ease;
+        }
+        .bit-btn.active {
+            background-color: var(--cisco-blue);
+            color: #070d19;
+            border-color: #7dd3fc;
+            box-shadow: 0 0 10px rgba(0, 188, 235, 0.6);
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col items-center justify-center p-2 sm:p-4">
+
+    <!-- メインコンテナ -->
+    <div id="app" class="w-full max-w-3xl flex flex-col gap-2 sm:gap-3">
+
+        <!-- 1. タイトル画面 -->
+        <div id="start-screen" class="bg-slate-900/90 backdrop-blur-md border border-slate-700/80 rounded-2xl p-6 sm:p-8 shadow-2xl flex flex-col items-center text-center gap-6">
+            <div class="flex flex-col items-center gap-2">
+                <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-cyan-500/10 border border-cyan-500/30 text-cyan-400 text-xs font-mono-tech tracking-widest uppercase">
+                    <span class="w-2 h-2 rounded-full bg-cyan-400 animate-ping"></span>
+                    Cisco Binary Game Inspired
+                <div id="diff-desc" class="text-xs text-cyan-300/90 font-mono-tech mt-0.5">LV 1: 遅い / 0x00 〜 0x0F（12.0秒ごと）</div>
+            </div>
+                <h1 class="text-4xl sm:text-6xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-cyan-400 via-sky-300 to-purple-400 font-mono-tech">
+                    HEX GAME
+                </h1>
+                <p class="text-slate-300 text-sm sm:text-base max-w-md mt-1">
+                    積み上がるラインが天井（8行）に達する前に、<br class="hidden sm:inline">
+                    <span class="text-purple-400 font-bold">16進数</span> ⇔ <span class="text-emerald-400 font-bold">10進数</span> を素早く変換して消去せよ！
+                </p>
+            </div>
+
+            <!-- 難易度選択 -->
+            <div class="w-full max-w-lg flex flex-col gap-2">
+                <label class="text-xs font-bold text-slate-400 uppercase tracking-wider">開始難易度を選択 (LV 1〜5)</label>
+                <div class="grid grid-cols-5 gap-1.5 sm:gap-2" id="difficulty-selector">
+                    <button type="button" data-level="1" class="diff-btn p-2 sm:p-2.5 rounded-xl border-2 border-cyan-400 bg-cyan-500/15 text-center transition-all cursor-pointer">
+                        <div class="font-mono-tech font-black text-cyan-300 text-sm sm:text-base">LV 1</div>
+                        <div class="font-mono-tech text-[9px] sm:text-[10px] text-slate-300 mt-0.5">00-0F</div>
+                    </button>
+                    <button type="button" data-level="2" class="diff-btn p-2 sm:p-2.5 rounded-xl border-2 border-slate-700 bg-slate-800/60 hover:border-slate-500 text-center transition-all cursor-pointer">
+                        <div class="font-mono-tech font-black text-slate-200 text-sm sm:text-base">LV 2</div>
+                        <div class="font-mono-tech text-[9px] sm:text-[10px] text-slate-300 mt-0.5">00-1F</div>
+                    </button>
+                    <button type="button" data-level="3" class="diff-btn p-2 sm:p-2.5 rounded-xl border-2 border-slate-700 bg-slate-800/60 hover:border-slate-500 text-center transition-all cursor-pointer">
+                        <div class="font-mono-tech font-black text-slate-200 text-sm sm:text-base">LV 3</div>
+                        <div class="font-mono-tech text-[9px] sm:text-[10px] text-slate-300 mt-0.5">00-3F</div>
+                    </button>
+                    <button type="button" data-level="4" class="diff-btn p-2 sm:p-2.5 rounded-xl border-2 border-slate-700 bg-slate-800/60 hover:border-slate-500 text-center transition-all cursor-pointer">
+                        <div class="font-mono-tech font-black text-slate-200 text-sm sm:text-base">LV 4</div>
+                        <div class="font-mono-tech text-[9px] sm:text-[10px] text-slate-300 mt-0.5">00-7F</div>
+                    </button>
+                    <button type="button" data-level="5" class="diff-btn p-2 sm:p-2.5 rounded-xl border-2 border-slate-700 bg-slate-800/60 hover:border-slate-500 text-center transition-all cursor-pointer">
+                        <div class="font-mono-tech font-black text-slate-200 text-sm sm:text-base">LV 5</div>
+                        <div class="font-mono-tech text-[9px] sm:text-[10px] text-slate-300 mt-0.5">00-FF</div>
+                    </button>
+                </div>
+                <div id="diff-desc" class="text-xs text-cyan-300/90 font-mono-tech mt-0.5">LV 1: 0x00 〜 0x0F（1桁の基本・スピード 8.5s）</div>
+            </div>
+
+            <!-- 遊び方ミニガイド -->
+            <div class="w-full max-w-lg grid grid-cols-1 sm:grid-cols-2 gap-3 text-left text-xs bg-slate-950/60 p-4 rounded-xl border border-slate-800">
+                <div class="flex items-start gap-2.5">
+                    <span class="px-1.5 py-0.5 rounded bg-purple-500/20 text-purple-300 border border-purple-500/30 font-mono-tech font-bold shrink-0">HEX→DEC</span>
+                    <span class="text-slate-300">右の16進数（例: <code class="text-purple-300 font-mono-tech">1A</code>）を10進数（<code class="text-emerald-300 font-mono-tech">26</code>）で入力</span>
+                </div>
+                <div class="flex items-start gap-2.5">
+                    <span class="px-1.5 py-0.5 rounded bg-emerald-500/20 text-emerald-300 border border-emerald-500/30 font-mono-tech font-bold shrink-0">DEC→HEX</span>
+                    <span class="text-slate-300">右の10進数（例: <code class="text-emerald-300 font-mono-tech">255</code>）を16進数（<code class="text-purple-300 font-mono-tech">FF</code>）で入力</span>
+                </div>
+                <div class="flex items-start gap-2.5 sm:col-span-2 pt-2 border-t border-slate-800/80 text-slate-400">
+                    <span class="text-cyan-400 font-bold shrink-0">操作:</span>
+                    <span>画面のキーパッド、またはキーボード（<kbd class="px-1.5 py-0.5 bg-slate-800 rounded text-slate-200 font-mono-tech">0-9</kbd> <kbd class="px-1.5 py-0.5 bg-slate-800 rounded text-slate-200 font-mono-tech">A-F</kbd> <kbd class="px-1.5 py-0.5 bg-slate-800 rounded text-slate-200 font-mono-tech">Backspace</kbd> <kbd class="px-1.5 py-0.5 bg-slate-800 rounded text-slate-200 font-mono-tech">Enter</kbd>）。<strong>ビット補助</strong>を使うと8bitの重みで計算できます！</span>
+                </div>
+            </div>
+
+            <!-- スタートボタン -->
+            <button id="start-btn" type="button" class="w-full max-w-xs py-4 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black text-lg tracking-wider shadow-lg shadow-cyan-500/30 active:scale-95 transition-all cursor-pointer">
+                GAME START
+            </button>
+        </div>
+
+        <!-- 2. プレイ画面 -->
+        <div id="game-screen" class="hidden flex-col gap-2 sm:gap-2.5 w-full">
+            
+            <!-- ヘッダーHUD -->
+            <div class="bg-slate-900/90 backdrop-blur border border-slate-700/80 rounded-xl px-3 py-2 sm:px-4 sm:py-2.5 flex flex-wrap items-center justify-between gap-2 shadow-lg">
+                <!-- 左: スコア / レベル / コンボ -->
+                <div class="flex items-center gap-3 sm:gap-5">
+                    <div>
+                        <div class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Score</div>
+                        <div id="hud-score" class="font-mono-tech text-lg sm:text-xl font-extrabold text-cyan-400 leading-none">0</div>
+                    </div>
+                    <div class="h-7 w-px bg-slate-700"></div>
+                    <div>
+                        <div class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Level</div>
+                        <div id="hud-level" class="font-mono-tech text-lg sm:text-xl font-extrabold text-white leading-none">1</div>
+                    </div>
+                    <div class="h-7 w-px bg-slate-700"></div>
+                    <div>
+                        <div class="text-[10px] text-slate-400 font-bold uppercase tracking-wider">Combo</div>
+                        <div id="hud-combo" class="font-mono-tech text-lg sm:text-xl font-extrabold text-amber-400 leading-none">x0</div>
+                    </div>
+                </div>
+
+                <!-- 右: 各種トグル -->
+                <div class="flex items-center gap-1.5 sm:gap-2">
+                    <button id="toggle-bit-helper" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-slate-600 bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center gap-1.5 transition-colors cursor-pointer" title="8ビット補助パネルの表示切替">
+                        <span class="w-2 h-2 rounded-full bg-slate-500" id="bit-helper-dot"></span>
+                        <span>BIT補助</span>
+                    </button>
+                    <button id="toggle-mute" type="button" class="p-1.5 sm:px-2.5 sm:py-1.5 rounded-lg text-xs font-bold border border-slate-600 bg-slate-800 hover:bg-slate-700 text-slate-200 flex items-center gap-1 transition-colors cursor-pointer" title="効果音 ON/OFF">
+                        <span id="mute-icon">🔊</span>
+                    </button>
+                    <button id="btn-quit" type="button" class="px-2.5 py-1.5 rounded-lg text-xs font-bold border border-slate-700 bg-slate-800/80 hover:bg-red-900/50 hover:border-red-500/50 text-slate-300 hover:text-red-200 transition-colors cursor-pointer">
+                        終了
+                    </button>
+                </div>
+            </div>
+
+            <!-- 危険度 / 次の行追加ゲージ -->
+            <div class="grid grid-cols-2 gap-2">
+                <!-- ライン積み上がり危険度 -->
+                <div class="bg-slate-900/80 border border-slate-800 rounded-lg px-2.5 py-1.5 flex items-center gap-2">
+                    <span class="text-[10px] font-bold text-slate-400 shrink-0">LINES</span>
+                    <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
+                        <div id="lines-bar" class="h-full bg-cyan-400 transition-all duration-300" style="width: 0%;"></div>
+                    </div>
+                    <span id="hud-lines" class="font-mono-tech text-xs font-bold text-slate-200 shrink-0">0/8</span>
+                </div>
+                <!-- 次の行までのカウントダウン -->
+                <div class="bg-slate-900/80 border border-slate-800 rounded-lg px-2.5 py-1.5 flex items-center gap-2">
+                    <span class="text-[10px] font-bold text-slate-400 shrink-0">NEXT</span>
+                    <div class="flex-1 h-2 bg-slate-800 rounded-full overflow-hidden">
+                        <div id="timer-bar" class="h-full bg-amber-400 transition-all duration-100 ease-linear" style="width: 0%;"></div>
+                    </div>
+                    <span id="hud-next-sec" class="font-mono-tech text-xs font-bold text-amber-300 shrink-0 w-7 text-right">8.0s</span>
+                </div>
+            </div>
+
+            <!-- ゲームボード (最大8行が下から積み上がる) -->
+            <div id="board-wrapper" class="relative bg-slate-950/90 border-2 border-slate-800 rounded-xl p-2 sm:p-3 h-[340px] sm:h-[370px] flex flex-col justify-end overflow-hidden shadow-inner">
+                <!-- 天井の危険ライン表示 -->
+                <div class="absolute top-0 left-0 right-0 h-8 bg-gradient-to-b from-red-500/15 to-transparent pointer-events-none border-b border-dashed border-red-500/30 flex items-center justify-between px-3">
+                    <span class="text-[10px] font-mono-tech text-red-400/70 tracking-widest">▲ DANGER CEILING (MAX 8 LINES) ▲</span>
+                </div>
+
+                <!-- 行が並ぶコンテナ (flex-col-reverse で下が最新または下が一番上など管理) -->
+                <div id="rows-container" class="flex flex-col gap-1.5 w-full relative z-10 overflow-y-auto no-scrollbar pt-6">
+                    <!-- JSで動的に行を生成 -->
+                </div>
+
+                <!-- スコアポップアップ配置用レイヤー -->
+                <div id="popup-layer" class="absolute inset-0 pointer-events-none z-20 overflow-hidden"></div>
+            </div>
+
+            <!-- オプション: 8ビット（4ビット×2）補助トグルスイッチ -->
+            <div id="bit-helper-panel" class="hidden bg-slate-900/95 border border-cyan-500/40 rounded-xl p-2.5 sm:p-3 shadow-lg">
+                <div class="flex items-center justify-between mb-1.5">
+                    <span class="text-[11px] font-bold text-cyan-300 flex items-center gap-1.5">
+                        <span>⚡ 8-BIT 補助スイッチ</span>
+                        <span class="text-slate-400 font-normal hidden sm:inline">（上位4bit = 16の位 / 下位4bit = 1の位）</span>
+                    </span>
+                    <div class="flex items-center gap-2 font-mono-tech text-xs">
+                        <span class="text-purple-300">HEX: <strong id="helper-hex">0x00</strong></span>
+                        <span class="text-slate-500">|</span>
+                        <span class="text-emerald-300">DEC: <strong id="helper-dec">0</strong></span>
+                        <button id="helper-clear" type="button" class="ml-1 px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-[10px] text-slate-300 border border-slate-600 cursor-pointer">0にする</button>
+                        <button id="helper-apply" type="button" class="px-2 py-0.5 rounded bg-cyan-600 hover:bg-cyan-500 text-[10px] font-bold text-white cursor-pointer">入力へ反映</button>
+                    </div>
+                </div>
+                <div class="grid grid-cols-2 gap-2 sm:gap-3">
+                    <!-- 上位4ビット -->
+                    <div class="grid grid-cols-4 gap-1">
+                        <div class="flex flex-col items-center">
+                            <span class="text-[9px] font-mono-tech text-slate-400 mb-0.5">128</span>
+                            <button type="button" data-bit="7" class="bit-btn w-full py-1.5 rounded bg-slate-800 border border-slate-700 font-mono-tech text-xs font-bold text-slate-300 cursor-pointer">0</button>
+                        </div>
+                        <div class="flex flex-col items-center">
+                            <span class="text-[9px] font-mono-tech text-slate-400 mb-0.5">64</span>
+                            <button type="button" data-bit="6" class="bit-btn w-full py-1.5 rounded bg-slate-800 border border-slate-700 font-mono-tech text-xs font-bold text-slate-300 cursor-pointer">0</button>
+                        </div>
+                        <div class="flex flex-col items-center">
+                            <span class="text-[9px] font-mono-tech text-slate-400 mb-0.5">32</span>
+                            <button type="button" data-bit="5" class="bit-btn w-full py-1.5 rounded bg-slate-800 border border-slate-700 font-mono-tech text-xs font-bold text-slate-300 cursor-pointer">0</button>
+                        </div>
+                        <div class="flex flex-col items-center">
+                            <span class="text-[9px] font-mono-tech text-slate-400 mb-0.5">16</span>
+                            <button type="button" data-bit="4" class="bit-btn w-full py-1.5 rounded bg-slate-800 border border-slate-700 font-mono-tech text-xs font-bold text-slate-300 cursor-pointer">0</button>
+                        </div>
+                    </div>
+                    <!-- 下位4ビット -->
+                    <div class="grid grid-cols-4 gap-1 border-l border-slate-700/80 pl-2 sm:pl-3">
+                        <div class="flex flex-col items-center">
+                            <span class="text-[9px] font-mono-tech text-slate-400 mb-0.5">8</span>
+                            <button type="button" data-bit="3" class="bit-btn w-full py-1.5 rounded bg-slate-800 border border-slate-700 font-mono-tech text-xs font-bold text-slate-300 cursor-pointer">0</button>
+                        </div>
+                        <div class="flex flex-col items-center">
+                            <span class="text-[9px] font-mono-tech text-slate-400 mb-0.5">4</span>
+                            <button type="button" data-bit="2" class="bit-btn w-full py-1.5 rounded bg-slate-800 border border-slate-700 font-mono-tech text-xs font-bold text-slate-300 cursor-pointer">0</button>
+                        </div>
+                        <div class="flex flex-col items-center">
+                            <span class="text-[9px] font-mono-tech text-slate-400 mb-0.5">2</span>
+                            <button type="button" data-bit="1" class="bit-btn w-full py-1.5 rounded bg-slate-800 border border-slate-700 font-mono-tech text-xs font-bold text-slate-300 cursor-pointer">0</button>
+                        </div>
+                        <div class="flex flex-col items-center">
+                            <span class="text-[9px] font-mono-tech text-slate-400 mb-0.5">1</span>
+                            <button type="button" data-bit="0" class="bit-btn w-full py-1.5 rounded bg-slate-800 border border-slate-700 font-mono-tech text-xs font-bold text-slate-300 cursor-pointer">0</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- 入力キーパッド -->
+            <div class="bg-slate-900/95 border border-slate-700/80 rounded-xl p-2 sm:p-3 shadow-xl">
+                <div class="flex flex-col gap-1.5 sm:gap-2">
+                    <!-- A〜F ボタン行 (DEC→HEX時に有効化) -->
+                    <div class="grid grid-cols-6 gap-1.5">
+                        <button type="button" data-key="A" class="keypad-btn hex-only py-2 sm:py-2.5 rounded-lg bg-purple-900/50 hover:bg-purple-800/70 border border-purple-500/40 text-purple-200 font-mono-tech font-bold text-sm sm:text-base cursor-pointer">A</button>
+                        <button type="button" data-key="B" class="keypad-btn hex-only py-2 sm:py-2.5 rounded-lg bg-purple-900/50 hover:bg-purple-800/70 border border-purple-500/40 text-purple-200 font-mono-tech font-bold text-sm sm:text-base cursor-pointer">B</button>
+                        <button type="button" data-key="C" class="keypad-btn hex-only py-2 sm:py-2.5 rounded-lg bg-purple-900/50 hover:bg-purple-800/70 border border-purple-500/40 text-purple-200 font-mono-tech font-bold text-sm sm:text-base cursor-pointer">C</button>
+                        <button type="button" data-key="D" class="keypad-btn hex-only py-2 sm:py-2.5 rounded-lg bg-purple-900/50 hover:bg-purple-800/70 border border-purple-500/40 text-purple-200 font-mono-tech font-bold text-sm sm:text-base cursor-pointer">D</button>
+                        <button type="button" data-key="E" class="keypad-btn hex-only py-2 sm:py-2.5 rounded-lg bg-purple-900/50 hover:bg-purple-800/70 border border-purple-500/40 text-purple-200 font-mono-tech font-bold text-sm sm:text-base cursor-pointer">E</button>
+                        <button type="button" data-key="F" class="keypad-btn hex-only py-2 sm:py-2.5 rounded-lg bg-purple-900/50 hover:bg-purple-800/70 border border-purple-500/40 text-purple-200 font-mono-tech font-bold text-sm sm:text-base cursor-pointer">F</button>
+                    </div>
+                    <!-- 0〜9, BS, Enter 行 -->
+                    <div class="grid grid-cols-6 gap-1.5">
+                        <button type="button" data-key="1" class="keypad-btn py-2.5 sm:py-3 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-mono-tech font-bold text-base sm:text-lg cursor-pointer">1</button>
+                        <button type="button" data-key="2" class="keypad-btn py-2.5 sm:py-3 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-mono-tech font-bold text-base sm:text-lg cursor-pointer">2</button>
+                        <button type="button" data-key="3" class="keypad-btn py-2.5 sm:py-3 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-mono-tech font-bold text-base sm:text-lg cursor-pointer">3</button>
+                        <button type="button" data-key="4" class="keypad-btn py-2.5 sm:py-3 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-mono-tech font-bold text-base sm:text-lg cursor-pointer">4</button>
+                        <button type="button" data-key="5" class="keypad-btn py-2.5 sm:py-3 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-mono-tech font-bold text-base sm:text-lg cursor-pointer">5</button>
+                        <button type="button" data-key="BACKSPACE" class="keypad-btn py-2.5 sm:py-3 rounded-lg bg-slate-700 hover:bg-slate-600 border border-slate-500 text-slate-200 font-bold text-xs sm:text-sm cursor-pointer">BS ⌫</button>
+
+                        <button type="button" data-key="6" class="keypad-btn py-2.5 sm:py-3 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-mono-tech font-bold text-base sm:text-lg cursor-pointer">6</button>
+                        <button type="button" data-key="7" class="keypad-btn py-2.5 sm:py-3 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-mono-tech font-bold text-base sm:text-lg cursor-pointer">7</button>
+                        <button type="button" data-key="8" class="keypad-btn py-2.5 sm:py-3 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-mono-tech font-bold text-base sm:text-lg cursor-pointer">8</button>
+                        <button type="button" data-key="9" class="keypad-btn py-2.5 sm:py-3 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-mono-tech font-bold text-base sm:text-lg cursor-pointer">9</button>
+                        <button type="button" data-key="0" class="keypad-btn py-2.5 sm:py-3 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-mono-tech font-bold text-base sm:text-lg cursor-pointer">0</button>
+                        <button type="button" data-key="CLEAR" class="keypad-btn py-2.5 sm:py-3 rounded-lg bg-slate-700/80 hover:bg-red-900/60 border border-slate-500 hover:border-red-500/60 text-slate-200 font-bold text-xs sm:text-sm cursor-pointer">CLEAR</button>
+                    </div>
+                    <button type="button" data-key="ENTER" class="keypad-btn w-full py-2.5 sm:py-3 rounded-lg bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 border border-cyan-300/60 text-white font-bold text-sm sm:text-base tracking-wider cursor-pointer">決定 / ENTER ↵</button>
+            </div>
+        </div>
+
+        <!-- 3. ゲームオーバー画面 -->
+        <div id="gameover-screen" class="hidden bg-slate-900/95 backdrop-blur-md border-2 border-red-500/50 rounded-2xl p-6 sm:p-8 shadow-2xl flex-col items-center text-center gap-6">
+            <div>
+                <div class="inline-block px-3 py-1 rounded-full bg-red-500/15 border border-red-500/40 text-red-400 text-xs font-mono-tech tracking-widest uppercase mb-2">
+                    Buffer Overflow
+                </div>
+                <h2 class="text-3xl sm:text-5xl font-black text-white font-mono-tech tracking-tight">GAME OVER</h2>
+            </div>
+
+            <div class="grid grid-cols-2 sm:grid-cols-4 gap-3 w-full max-w-lg">
+                <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3">
+                    <div class="text-[10px] text-slate-400 font-bold uppercase">Score</div>
+                    <div id="go-score" class="font-mono-tech text-2xl font-extrabold text-cyan-400 mt-1">0</div>
+                </div>
+                <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3">
+                    <div class="text-[10px] text-slate-400 font-bold uppercase">到達LV</div>
+                    <div id="go-level" class="font-mono-tech text-2xl font-extrabold text-white mt-1">1</div>
+                </div>
+                <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3">
+                    <div class="text-[10px] text-slate-400 font-bold uppercase">Solved</div>
+                    <div id="go-solved" class="font-mono-tech text-2xl font-extrabold text-emerald-400 mt-1">0</div>
+                </div>
+                <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3">
+                    <div class="text-[10px] text-slate-400 font-bold uppercase">Max Combo</div>
+                    <div id="go-combo" class="font-mono-tech text-2xl font-extrabold text-amber-400 mt-1">0</div>
+                </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row gap-3 w-full max-w-sm">
+                <button id="retry-btn" type="button" class="flex-1 py-3.5 rounded-xl bg-gradient-to-r from-cyan-500 to-blue-600 hover:from-cyan-400 hover:to-blue-500 text-white font-black tracking-wider shadow-lg shadow-cyan-500/30 active:scale-95 transition-all cursor-pointer">
+                    もう一度プレイ
+                </button>
+                <button id="back-title-btn" type="button" class="py-3.5 px-5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-slate-200 font-bold active:scale-95 transition-all cursor-pointer">
+                    タイトルへ
+                </button>
+            </div>
+        </div>
+
+    </div>
+
+    <script>
+        /**
+         * HEX GAME - 16進数 ⇔ 10進数 変換アクションゲーム
+         * Web Audio APIを使用した効果音、コンボ・レベルシステム、8ビット補助機能を搭載
+         */
+
+        // ============================================================
+        // 1. サウンドエンジン (Web Audio API)
+        // ============================================================
+        const SoundEngine = {
+            ctx: null,
+            muted: false,
+            init() {
+                if (!this.ctx) {
+                    const AudioCtx = window.AudioContext || window.webkitAudioContext;
+                    if (AudioCtx) {
+                        this.ctx = new AudioCtx();
+                    }
+                }
+                if (this.ctx && this.ctx.state === 'suspended') {
+                    this.ctx.resume();
+                }
+            },
+            playTone(freq, type, duration, vol = 0.08, slideTo = null) {
+                if (this.muted || !this.ctx) return;
+                const now = this.ctx.currentTime;
+                const osc = this.ctx.createOscillator();
+                const gain = this.ctx.createGain();
+                osc.type = type;
+                osc.frequency.setValueAtTime(freq, now);
+                if (slideTo !== null) {
+                    osc.frequency.exponentialRampToValueAtTime(slideTo, now + duration);
+                }
+                gain.gain.setValueAtTime(vol, now);
+                gain.gain.exponentialRampToValueAtTime(0.001, now + duration);
+                osc.connect(gain);
+                gain.connect(this.ctx.destination);
+                osc.start(now);
+                osc.stop(now + duration);
+            },
+            playKey() {
+                this.playTone(580, 'sine', 0.045, 0.04, 640);
+            },
+            playBackspace() {
+                this.playTone(300, 'triangle', 0.06, 0.05, 220);
+            },
+            playCorrect(combo = 1) {
+                const base = 440 + Math.min(combo, 10) * 35;
+                this.playTone(base, 'square', 0.08, 0.05);
+                setTimeout(() => this.playTone(base * 1.25, 'square', 0.09, 0.05), 55);
+                setTimeout(() => this.playTone(base * 1.5, 'sine', 0.14, 0.07), 110);
+            },
+            playError() {
+                this.playTone(170, 'sawtooth', 0.16, 0.07, 110);
+            },
+            playNewRow() {
+                this.playTone(220, 'triangle', 0.07, 0.03, 280);
+            },
+            playLevelUp() {
+                [523, 659, 784, 1046].forEach((freq, i) => {
+                    setTimeout(() => this.playTone(freq, 'square', 0.11, 0.05), i * 70);
+                });
+            },
+            playGameOver() {
+                [392, 349, 311, 220].forEach((freq, i) => {
+                    setTimeout(() => this.playTone(freq, 'sawtooth', 0.22, 0.06), i * 130);
+                });
+            }
+        };
+
+        // ============================================================
+        // 2. ゲーム設定・状態
+        // ============================================================
+        const MAX_LINES = 8;
+        const MAX_LEVEL = 5;
+        const SOLVED_PER_LEVEL = 6; // 何問正解ごとにレベルアップするか
+
+        const LEVEL_CONFIG = {
+            1: { max: 0x0F, intervalMs: 12000, desc: 'LV 1: 遅い / 0x00 〜 0x0F（12.0秒ごと）' },
+            2: { max: 0x1F, intervalMs: 9500,  desc: 'LV 2: やや遅い / 0x00 〜 0x1F（9.5秒ごと）' },
+            3: { max: 0x3F, intervalMs: 7500,  desc: 'LV 3: 普通 / 0x00 〜 0x3F（7.5秒ごと）' },
+            4: { max: 0x7F, intervalMs: 5800,  desc: 'LV 4: 速い / 0x00 〜 0x7F（5.8秒ごと）' },
+            5: { max: 0xFF, intervalMs: 4500,  desc: 'LV 5: 最速 / 0x00 〜 0xFF（4.5秒ごと）' }
+        };
+
+        const state = {
+            phase: 'start', // 'start' | 'playing' | 'gameover'
+            startLevel: 1,
+            score: 0,
+            level: 1,
+            solvedInCurrentLevel: 0,
+            combo: 0,
+            maxCombo: 0,
+            solvedCount: 0,
+            rows: [], // { id, mode: 'HEX2DEC' | 'DEC2HEX', value: number, input: string }
+            activeRowId: null,
+            nextRowId: 1,
+            intervalMs: LEVEL_CONFIG[1].intervalMs,
+            elapsedSinceSpawn: 0,
+            lastFrameTime: 0,
+            rafId: null,
+            helperBits: 0 // 0〜255
+        };
+
+        // ============================================================
+        // 3. DOM要素の参照
+        // ============================================================
+        const startScreen = document.getElementById('start-screen');
+        const gameScreen = document.getElementById('game-screen');
+        const gameoverScreen = document.getElementById('gameover-screen');
+
+        const hudScore = document.getElementById('hud-score');
+        const hudLevel = document.getElementById('hud-level');
+        const hudCombo = document.getElementById('hud-combo');
+        const hudLines = document.getElementById('hud-lines');
+        const linesBar = document.getElementById('lines-bar');
+        const timerBar = document.getElementById('timer-bar');
+        const hudNextSec = document.getElementById('hud-next-sec');
+
+        const boardWrapper = document.getElementById('board-wrapper');
+        const rowsContainer = document.getElementById('rows-container');
+        const popupLayer = document.getElementById('popup-layer');
+
+        const bitHelperPanel = document.getElementById('bit-helper-panel');
+        const bitHelperDot = document.getElementById('bit-helper-dot');
+        const helperHex = document.getElementById('helper-hex');
+        const helperDec = document.getElementById('helper-dec');
+
+        const hexOnlyButtons = document.querySelectorAll('.hex-only');
+
+        // ============================================================
+        // 4. ヘルパー関数
+        // ============================================================
+        function toHex2(num) {
+            return num.toString(16).toUpperCase().padStart(2, '0');
+        }
+
+        function getActiveRow() {
+            return state.rows.find(r => r.id === state.activeRowId) || null;
+        }
+
+        function getRangeForCurrentLevel() {
+            const cfg = LEVEL_CONFIG[state.level] || LEVEL_CONFIG[MAX_LEVEL];
+            return { min: 0, max: cfg.max };
+        }
+
+        function showScorePopup(text, colorClass = 'text-emerald-400', targetEl = null) {
+            const el = document.createElement('div');
+            el.className = `score-popup absolute font-mono-tech font-black text-lg sm:text-xl drop-shadow-md ${colorClass}`;
+            el.textContent = text;
+
+            if (targetEl) {
+                const boardRect = boardWrapper.getBoundingClientRect();
+                const rowRect = targetEl.getBoundingClientRect();
+                el.style.left = `${(rowRect.left - boardRect.left) + rowRect.width * 0.5}px`;
+                el.style.top = `${(rowRect.top - boardRect.top) + 6}px`;
+            } else {
+                el.style.left = '50%';
+                el.style.top = '50%';
+            }
+            popupLayer.appendChild(el);
+            setTimeout(() => el.remove(), 800);
+        }
+
+        // ============================================================
+        // 5. 行の生成・描画・入力処理
+        // ============================================================
+        function spawnRow(playSfx = true) {
+            const { min, max } = getRangeForCurrentLevel();
+            // 連続して同じ値が出ないように少し配慮
+            let value = Math.floor(Math.random() * (max - min + 1)) + min;
+            if (state.rows.length > 0 && state.rows[state.rows.length - 1].value === value) {
+                value = (value + Math.floor(Math.random() * 5) + 1) % (max + 1);
+            }
+
+            // パターンA (HEX2DEC) と パターンB (DEC2HEX) をランダム混在
+            const mode = Math.random() < 0.5 ? 'HEX2DEC' : 'DEC2HEX';
+
+            const newRow = {
+                id: state.nextRowId++,
+                mode,
+                value,
+                input: ''
+            };
+
+            state.rows.push(newRow);
+
+            // アクティブ行がなければ選択
+            if (state.activeRowId === null) {
+                state.activeRowId = newRow.id;
+            }
+
+            if (playSfx) {
+                SoundEngine.playNewRow();
+            }
+
+            // 上限チェック
+            if (state.rows.length > MAX_LINES) {
+                triggerGameOver();
+                return;
+            }
+
+            renderRows();
+            updateHud();
+            updateKeypadState();
+        }
+
+        function renderRows() {
+            rowsContainer.innerHTML = '';
+
+            state.rows.forEach((row) => {
+                const isActive = row.id === state.activeRowId;
+                const isHex2Dec = row.mode === 'HEX2DEC';
+
+                const rowEl = document.createElement('div');
+                rowEl.dataset.rowId = row.id;
+                rowEl.className = `row-enter flex items-center justify-between gap-2 px-2.5 sm:px-3.5 py-2 rounded-lg border-2 cursor-pointer transition-colors ${
+                    isActive
+                        ? 'glow-row-active border-cyan-400'
+                        : 'bg-slate-900/90 border-slate-700/80 hover:border-slate-500'
+                }`;
+
+                // 左側: モードバッジ + 入力ボックス
+                const badgeText = isHex2Dec ? 'HEX→DEC' : 'DEC→HEX';
+                const badgeClass = isHex2Dec
+                    ? 'bg-purple-500/20 text-purple-300 border-purple-500/40'
+                    : 'bg-emerald-500/20 text-emerald-300 border-emerald-500/40';
+
+                const placeholder = isHex2Dec ? '10進数' : '16進数';
+                const inputDisplay = row.input === ''
+                    ? `<span class="text-slate-500 text-xs font-sans">${placeholder}</span>`
+                    : `<span class="tracking-widest">${!isHex2Dec ? '<span class="text-slate-500 text-xs mr-0.5">0x</span>' : ''}${row.input}</span>`;
+
+                // 右側: 問題値
+                const questionDisplay = isHex2Dec
+                    ? `<span class="text-purple-400/70 text-xs sm:text-sm mr-0.5">0x</span><span class="text-purple-300">${toHex2(row.value)}</span>`
+                    : `<span class="text-emerald-300">${row.value}</span><span class="text-emerald-400/60 text-[10px] sm:text-xs ml-1">DEC</span>`;
+
+                rowEl.innerHTML = `
+                    <div class="flex items-center gap-2 sm:gap-3 flex-1 min-w-0">
+                        <span class="px-1.5 py-0.5 rounded border text-[9px] sm:text-[10px] font-mono-tech font-bold shrink-0 ${badgeClass}">
+                            ${badgeText}
+                        </span>
+                        <div class="flex-1 max-w-[140px] sm:max-w-[160px] h-8 sm:h-9 rounded-md bg-slate-950 border ${
+                            isActive ? 'border-cyan-400/80 text-white' : 'border-slate-700 text-slate-300'
+                        } flex items-center justify-center font-mono-tech text-base sm:text-lg font-bold px-2">
+                            ${inputDisplay}
+                            ${isActive ? '<span class="inline-block w-1.5 h-4 bg-cyan-400 ml-0.5 animate-pulse"></span>' : ''}
+                        </div>
+                    </div>
+                    <div class="font-mono-tech text-xl sm:text-2xl font-extrabold tracking-wider shrink-0 flex items-baseline">
+                        ${questionDisplay}
+                    </div>
+                `;
+
+                rowEl.addEventListener('click', () => {
+                    if (state.phase !== 'playing') return;
+                    state.activeRowId = row.id;
+                    renderRows();
+                    updateKeypadState();
+                });
+
+                rowsContainer.appendChild(rowEl);
+            });
+        }
+
+        function updateKeypadState() {
+            const active = getActiveRow();
+            const isHexInput = active && active.mode === 'DEC2HEX';
+            hexOnlyButtons.forEach(btn => {
+                btn.disabled = !isHexInput;
+            });
+        }
+
+        function updateHud() {
+            hudScore.textContent = state.score.toLocaleString();
+            hudLevel.textContent = state.level;
+            hudCombo.textContent = `x${state.combo}`;
+            hudLines.textContent = `${state.rows.length}/${MAX_LINES}`;
+
+            const pct = Math.min(100, (state.rows.length / MAX_LINES) * 100);
+            linesBar.style.width = `${pct}%`;
+
+            if (state.rows.length >= MAX_LINES - 1) {
+                linesBar.className = 'h-full bg-red-500 transition-all duration-300';
+                boardWrapper.classList.add('danger-zone');
+            } else if (state.rows.length >= MAX_LINES - 2) {
+                linesBar.className = 'h-full bg-amber-400 transition-all duration-300';
+                boardWrapper.classList.remove('danger-zone');
+            } else {
+                linesBar.className = 'h-full bg-cyan-400 transition-all duration-300';
+                boardWrapper.classList.remove('danger-zone');
+            }
+        }
+
+        function handleInputKey(key) {
+            if (state.phase !== 'playing') return;
+            SoundEngine.init();
+
+            const active = getActiveRow();
+            if (!active) return;
+
+            if (key === 'BACKSPACE') {
+                if (active.input.length > 0) {
+                    active.input = active.input.slice(0, -1);
+                    SoundEngine.playBackspace();
+                    renderRows();
+                }
+                return;
+            }
+
+            if (key === 'CLEAR') {
+                if (active.input.length > 0) {
+                    active.input = '';
+                    SoundEngine.playBackspace();
+                    renderRows();
+                }
+                return;
+            }
+
+            if (key === 'ENTER') {
+                checkAnswer(active);
+                return;
+            }
+
+            // 入力文字バリデーション
+            const upper = key.toUpperCase();
+            if (active.mode === 'HEX2DEC') {
+                if (!/^[0-9]$/.test(upper)) return;
+                if (active.input.length >= 3) return; // 0〜255なので最大3桁
+            } else {
+                if (!/^[0-9A-F]$/.test(upper)) return;
+                if (active.input.length >= 2) return; // 00〜FFなので最大2桁
+            }
+
+            active.input += upper;
+            SoundEngine.playKey();
+            renderRows();
+        }
+
+        function checkAnswer(row) {
+            if (row.input.trim() === '') return;
+
+            const userVal = row.mode === 'HEX2DEC'
+                ? parseInt(row.input, 10)
+                : parseInt(row.input, 16);
+
+            const rowEl = rowsContainer.querySelector(`[data-row-id="${row.id}"]`);
+
+            if (userVal === row.value) {
+                // 正解！
+                state.combo += 1;
+                state.maxCombo = Math.max(state.maxCombo, state.combo);
+                state.solvedCount += 1;
+                state.solvedInCurrentLevel += 1;
+
+                const basePts = 100 + (row.value >= 16 ? 50 : 0);
+                const comboBonus = Math.min(state.combo - 1, 10) * 25;
+                const earned = basePts + comboBonus;
+                state.score += earned;
+
+                SoundEngine.playCorrect(state.combo);
+                showScorePopup(`+${earned}${state.combo >= 2 ? ` (${state.combo} COMBO!)` : ''}`, 'text-emerald-400', rowEl);
+
+                // レベルアップ判定 (LV 1〜5、6問正解ごとにステップアップ)
+                if (state.level < MAX_LEVEL && state.solvedInCurrentLevel >= SOLVED_PER_LEVEL) {
+                    state.level += 1;
+                    state.solvedInCurrentLevel = 0;
+                    state.intervalMs = LEVEL_CONFIG[state.level].intervalMs;
+                    SoundEngine.playLevelUp();
+                    showScorePopup(`LEVEL UP! LV ${state.level}`, 'text-cyan-300', null);
+                }
+
+                // 消滅アニメーション後に配列から削除
+                if (rowEl) {
+                    rowEl.classList.add('row-clear');
+                }
+                const removedId = row.id;
+                state.rows = state.rows.filter(r => r.id !== removedId);
+
+                // 次のアクティブ行を自動選択
+                if (state.activeRowId === removedId) {
+                    state.activeRowId = state.rows.length > 0 ? state.rows[0].id : null;
+                }
+
+                setTimeout(() => {
+                    if (state.phase === 'playing') {
+                        renderRows();
+                        updateHud();
+                        updateKeypadState();
+                        // 画面が空になったらすぐ1行補充してテンポを維持
+                        if (state.rows.length === 0) {
+                            state.elapsedSinceSpawn = 0;
+                            spawnRow(true);
+                        }
+                    }
+                }, 180);
+
+            } else {
+                // 不正解
+                state.combo = 0;
+                SoundEngine.playError();
+                if (rowEl) {
+                    rowEl.classList.remove('shake');
+                    void rowEl.offsetWidth; // リフロー強制
+                    rowEl.classList.add('shake');
+                }
+                row.input = '';
+                updateHud();
+                setTimeout(() => {
+                    if (state.phase === 'playing') renderRows();
+                }, 160);
+            }
+        }
+
+        // ============================================================
+        // 6. ゲームループ
+        // ============================================================
+        function gameLoop(timestamp) {
+            if (state.phase !== 'playing') return;
+
+            if (!state.lastFrameTime) state.lastFrameTime = timestamp;
+            const dt = timestamp - state.lastFrameTime;
+            state.lastFrameTime = timestamp;
+
+            state.elapsedSinceSpawn += dt;
+            const remaining = Math.max(0, state.intervalMs - state.elapsedSinceSpawn);
+            const progressPct = Math.min(100, (state.elapsedSinceSpawn / state.intervalMs) * 100);
+
+            timerBar.style.width = `${progressPct}%`;
+            hudNextSec.textContent = `${(remaining / 1000).toFixed(1)}s`;
+
+            if (state.elapsedSinceSpawn >= state.intervalMs) {
+                state.elapsedSinceSpawn = 0;
+                spawnRow(true);
+            }
+
+            state.rafId = requestAnimationFrame(gameLoop);
+        }
+
+        function startGame() {
+            SoundEngine.init();
+
+            state.phase = 'playing';
+            state.score = 0;
+            state.level = state.startLevel;
+            state.solvedInCurrentLevel = 0;
+            state.combo = 0;
+            state.maxCombo = 0;
+            state.solvedCount = 0;
+            state.rows = [];
+            state.activeRowId = null;
+            state.nextRowId = 1;
+            state.intervalMs = LEVEL_CONFIG[state.level].intervalMs;
+            state.elapsedSinceSpawn = 0;
+            state.lastFrameTime = 0;
+
+            startScreen.classList.add('hidden');
+            gameoverScreen.classList.add('hidden');
+            gameoverScreen.classList.remove('flex');
+            gameScreen.classList.remove('hidden');
+            gameScreen.classList.add('flex');
+
+            // 初期行を3行用意
+            spawnRow(false);
+            spawnRow(false);
+            spawnRow(false);
+
+            state.rafId = requestAnimationFrame(gameLoop);
+        }
+
+        function triggerGameOver() {
+            state.phase = 'gameover';
+            if (state.rafId) cancelAnimationFrame(state.rafId);
+            SoundEngine.playGameOver();
+
+            document.getElementById('go-score').textContent = state.score.toLocaleString();
+            document.getElementById('go-level').textContent = state.level;
+            document.getElementById('go-solved').textContent = state.solvedCount;
+            document.getElementById('go-combo').textContent = state.maxCombo;
+
+            gameScreen.classList.add('hidden');
+            gameScreen.classList.remove('flex');
+            gameoverScreen.classList.remove('hidden');
+            gameoverScreen.classList.add('flex');
+        }
+
+        // ============================================================
+        // 7. 8ビット補助スイッチUI
+        // ============================================================
+        function updateBitHelperUI() {
+            document.querySelectorAll('.bit-btn').forEach(btn => {
+                const bit = parseInt(btn.dataset.bit, 10);
+                const isOn = (state.helperBits & (1 << bit)) !== 0;
+                btn.textContent = isOn ? '1' : '0';
+                btn.classList.toggle('active', isOn);
+            });
+            helperHex.textContent = `0x${toHex2(state.helperBits)}`;
+            helperDec.textContent = `${state.helperBits}`;
+        }
+
+        document.querySelectorAll('.bit-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                SoundEngine.init();
+                const bit = parseInt(btn.dataset.bit, 10);
+                state.helperBits ^= (1 << bit);
+                SoundEngine.playKey();
+                updateBitHelperUI();
+            });
+        });
+
+        document.getElementById('helper-clear').addEventListener('click', () => {
+            state.helperBits = 0;
+            updateBitHelperUI();
+        });
+
+        document.getElementById('helper-apply').addEventListener('click', () => {
+            const active = getActiveRow();
+            if (!active || state.phase !== 'playing') return;
+            active.input = active.mode === 'HEX2DEC'
+                ? String(state.helperBits)
+                : toHex2(state.helperBits);
+            SoundEngine.playKey();
+            renderRows();
+        });
+
+        document.getElementById('toggle-bit-helper').addEventListener('click', () => {
+            const isHidden = bitHelperPanel.classList.toggle('hidden');
+            bitHelperDot.className = isHidden
+                ? 'w-2 h-2 rounded-full bg-slate-500'
+                : 'w-2 h-2 rounded-full bg-cyan-400 shadow-[0_0_8px_#00bceb]';
+        });
+        // 難易度選択ボタン (LV 1〜5)
+        const diffDesc = document.getElementById('diff-desc');
+        document.querySelectorAll('.diff-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const lv = parseInt(btn.dataset.level, 10);
+                state.startLevel = lv;
+                diffDesc.textContent = LEVEL_CONFIG[lv].desc;
+
+                document.querySelectorAll('.diff-btn').forEach(b => {
+                    b.className = 'diff-btn p-2 sm:p-2.5 rounded-xl border-2 border-slate-700 bg-slate-800/60 hover:border-slate-500 text-center transition-all cursor-pointer';
+                    b.querySelector('div').className = 'font-mono-tech font-black text-slate-200 text-sm sm:text-base';
+                });
+                btn.className = 'diff-btn p-2 sm:p-2.5 rounded-xl border-2 border-cyan-400 bg-cyan-500/15 text-center transition-all cursor-pointer';
+                btn.querySelector('div').className = 'font-mono-tech font-black text-cyan-300 text-sm sm:text-base';
+            });
+        });
+
+        // 画面遷移ボタン
+        document.getElementById('start-btn').addEventListener('click', startGame);
+        document.getElementById('retry-btn').addEventListener('click', startGame);
+        document.getElementById('back-title-btn').addEventListener('click', () => {
+            state.phase = 'start';
+            gameoverScreen.classList.add('hidden');
+            gameoverScreen.classList.remove('flex');
+            startScreen.classList.remove('hidden');
+        });
+        document.getElementById('btn-quit').addEventListener('click', triggerGameOver);
+
+        // ミュート切替
+        document.getElementById('toggle-mute').addEventListener('click', () => {
+            SoundEngine.muted = !SoundEngine.muted;
+            document.getElementById('mute-icon').textContent = SoundEngine.muted ? '🔇' : '🔊';
+        });
+
+        // 画面キーパッド
+        document.querySelectorAll('.keypad-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                handleInputKey(btn.dataset.key);
+            });
+        });
+
+        // PCキーボード入力
+        window.addEventListener('keydown', (e) => {
+            if (state.phase !== 'playing') return;
+
+            if (e.key === 'Backspace') {
+                e.preventDefault();
+                handleInputKey('BACKSPACE');
+            } else if (e.key === 'Enter') {
+                e.preventDefault();
+                handleInputKey('ENTER');
+            } else if (/^[0-9a-fA-F]$/.test(e.key)) {
+                e.preventDefault();
+                handleInputKey(e.key.toUpperCase());
+            } else if (e.key === 'ArrowUp' || e.key === 'ArrowDown') {
+                e.preventDefault();
+                if (state.rows.length <= 1) return;
+                const idx = state.rows.findIndex(r => r.id === state.activeRowId);
+                const nextIdx = e.key === 'ArrowUp'
+                    ? (idx - 1 + state.rows.length) % state.rows.length
+                    : (idx + 1) % state.rows.length;
+                state.activeRowId = state.rows[nextIdx].id;
+                renderRows();
+                updateKeypadState();
+            }
+        });
+    </script>
+</body>
+</html>
